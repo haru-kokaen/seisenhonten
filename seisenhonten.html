@@ -6,15 +6,36 @@
     <title>国華園 価格検索システム</title>
     <style>
         body { font-family: "Helvetica Neue", Arial, sans-serif; padding: 20px; background: #f0f4f0; color: #333; margin: 0; }
-        .container { max-width: 500px; margin: 20px auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .container { max-width: 560px; margin: 20px auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
         h1 { font-size: 1.2rem; color: #2e7d32; text-align: center; margin-bottom: 20px; }
+        .section-title { font-size: 1rem; font-weight: bold; color: #1b5e20; margin: 24px 0 10px; border-left: 4px solid #4CAF50; padding-left: 8px; }
 
-        /* 検索ボックス */
+        /* 検索ボックスとドロップダウン風の検索結果 */
+        .search-wrapper { position: relative; }
         #search-input {
             width: 100%; padding: 15px; font-size: 18px; border: 2px solid #a5d6a7; border-radius: 10px;
             box-sizing: border-box; outline: none; transition: border-color 0.3s;
         }
         #search-input:focus { border-color: #4CAF50; }
+
+        #search-results-box {
+            display: none;
+            margin-top: 8px;
+            padding: 12px;
+            background: #f1f8e9;
+            border: 2px solid #4CAF50;
+            border-radius: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .search-result-header {
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 0.85rem; font-weight: bold; color: #2e7d32; margin-bottom: 8px;
+        }
+        .btn-clear-search {
+            background: none; border: none; color: #666; font-size: 0.8rem;
+            cursor: pointer; text-decoration: underline; padding: 0;
+        }
 
         /* 追加・編集フォーム */
         .form-card {
@@ -23,10 +44,24 @@
         }
         .form-title { font-size: 0.95rem; font-weight: bold; color: #2e7d32; margin-bottom: 10px; }
         .form-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-        .form-row input {
+        .form-row input[type="text"],
+        .form-row input[type="number"] {
             flex: 1; min-width: 90px; padding: 10px; font-size: 15px;
             border: 1px solid #a5d6a7; border-radius: 8px; box-sizing: border-box;
         }
+
+        /* 画像選択エリア */
+        .image-input-area {
+            display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+            font-size: 0.85rem; color: #555; flex-wrap: wrap;
+        }
+        .image-preview-wrap { display: none; align-items: center; gap: 8px; }
+        #image-preview {
+            width: 56px; height: 56px; object-fit: cover;
+            border-radius: 6px; border: 1px solid #c8e6c9;
+        }
+
+        /* ボタン類 */
         .btn {
             padding: 10px 14px; font-size: 14px; border: none; border-radius: 8px;
             cursor: pointer; font-weight: bold; transition: opacity 0.2s;
@@ -35,25 +70,30 @@
         .btn-add { background: #4CAF50; color: white; width: 100%; }
         .btn-cancel { background: #9e9e9e; color: white; margin-top: 6px; width: 100%; display: none; }
         .btn-edit { background: #e8f5e9; color: #2e7d32; padding: 5px 10px; font-size: 12px; }
-        .btn-delete { background: #fce4ec; color: #d81b60; padding: 5px 10px; font-size: 12px; margin-left: 4px; }
+        .btn-delete { background: #fce4ec; color: #d81b60; padding: 5px 10px; font-size: 12px; }
+        .btn-remove-img { background: #eee; color: #555; padding: 4px 8px; font-size: 11px; }
 
-        /* 結果表示エリア */
-        #result-display { margin-top: 25px; border-top: 3px solid #4CAF50; padding-top: 15px; }
-        .plant-group { margin-bottom: 20px; border-bottom: 2px solid #e8f5e9; padding-bottom: 8px; }
-        .plant-name { font-size: 1.4rem; font-weight: bold; color: #1b5e20; margin-bottom: 10px; }
+        /* 価格リスト・サムネイル */
+        .plant-group { margin-bottom: 16px; border-bottom: 2px solid #e8f5e9; padding-bottom: 8px; }
+        .plant-group:last-child { border-bottom: none; margin-bottom: 0; }
+        .plant-name { font-size: 1.25rem; font-weight: bold; color: #1b5e20; margin-bottom: 8px; }
 
-        /* 価格リストの行 */
         .price-row {
             display: flex; justify-content: space-between; align-items: center;
-            padding: 10px 0; border-bottom: 1px solid #eee; gap: 8px;
+            padding: 8px 0; border-bottom: 1px solid #eee; gap: 8px;
         }
         .price-row:last-child { border-bottom: none; }
-        .size-label { font-size: 1rem; color: #555; background: #e8f5e9; padding: 3px 8px; border-radius: 4px; }
-        .price-area { display: flex; align-items: center; gap: 8px; }
-        .price-value { font-size: 1.4rem; color: #d81b60; font-weight: bold; white-space: nowrap; }
+        .item-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .item-thumb {
+            width: 48px; height: 48px; object-fit: cover;
+            border-radius: 6px; border: 1px solid #ddd; flex-shrink: 0;
+        }
+        .size-label { font-size: 0.95rem; color: #555; background: #e8f5e9; padding: 3px 8px; border-radius: 4px; }
+        .price-area { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .price-value { font-size: 1.25rem; color: #d81b60; font-weight: bold; white-space: nowrap; }
 
-        .no-result { color: #999; text-align: center; margin-top: 20px; font-size: 0.9rem; }
-        .status-msg { font-size: 0.85rem; color: #2e7d32; text-align: center; min-height: 1.2em; margin-top: 8px; }
+        .no-result { color: #999; text-align: center; margin-top: 12px; font-size: 0.9rem; }
+        .status-msg { font-size: 0.85rem; color: #2e7d32; text-align: center; min-height: 1.2em; margin-top: 6px; }
     </style>
 </head>
 <body>
@@ -61,7 +101,18 @@
 <div class="container">
     <h1>国華園 苗価格チェッカー</h1>
 
-    <input type="text" id="search-input" placeholder="品種名を入力 (例: パンジー)" oninput="searchPlant()">
+    <!-- 検索欄と検索結果エリア -->
+    <div class="search-wrapper">
+        <input type="text" id="search-input" placeholder="品種名を入力して検索 (例: パンジー)" oninput="searchPlant()">
+        <div id="search-results-box">
+            <div class="search-result-header">
+                <span id="search-count">検索結果</span>
+                <button class="btn-clear-search" onclick="clearSearch()">クリア</button>
+            </div>
+            <div id="search-result-list"></div>
+        </div>
+    </div>
+
     <div id="status" class="status-msg"></div>
 
     <!-- 追加・編集フォーム -->
@@ -72,28 +123,37 @@
             <input type="text" id="input-size" placeholder="サイズ (例: 3号ポット)">
             <input type="number" id="input-price" placeholder="価格 (数字のみ)">
         </div>
+        <div class="image-input-area">
+            <label for="input-image">画像（任意）:</label>
+            <input type="file" id="input-image" accept="image/*" onchange="handleImageSelect(event)">
+            <div id="image-preview-wrap" class="image-preview-wrap">
+                <img id="image-preview" src="" alt="プレビュー">
+                <button type="button" class="btn btn-remove-img" onclick="clearImage()">画像を削除</button>
+            </div>
+        </div>
         <button id="save-btn" class="btn btn-add" onclick="saveItem()">追加する</button>
         <button id="cancel-btn" class="btn btn-cancel" onclick="cancelEdit()">編集をキャンセル</button>
     </div>
 
-    <!-- 検索結果 / 一覧表示 -->
-    <div id="result-display">
-        <div id="price-list"></div>
+    <!-- 常に表示される全件一覧 -->
+    <div class="section-title">登録済み一覧</div>
+    <div id="all-list-display">
+        <div id="all-price-list"></div>
     </div>
-    <div id="no-result-msg" class="no-result"></div>
+    <div id="no-data-msg" class="no-result"></div>
 </div>
 
 <script>
     const STORAGE_KEY = "kokkaen_plant_prices_v1";
 
-    // 初回のみ入るサンプルデータ（不要なら空配列 [] にしてください）
     const defaultData = [
-        { id: 1, name: "パンジー", size: "3号ポット", price: "120" },
-        { id: 2, name: "シクラメン", size: "5号鉢", price: "980" }
+        { id: 1, name: "パンジー", size: "3号ポット", price: "120", image: "" },
+        { id: 2, name: "シクラメン", size: "5号鉢", price: "980", image: "" }
     ];
 
     let plantData = [];
     let editingId = null;
+    let currentImageData = "";
 
     // データの読み込み
     function loadData() {
@@ -108,12 +168,19 @@
             plantData = [...defaultData];
             saveToStorage();
         }
+        renderAllList();
         searchPlant();
     }
 
-    // ブラウザへ保存
+    // ブラウザへ保存（容量オーバー時は警告）
     function saveToStorage() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(plantData));
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(plantData));
+            return true;
+        } catch (e) {
+            alert("保存容量の上限に達しました。古いデータや画像を削除してください。");
+            return false;
+        }
     }
 
     // メッセージ表示
@@ -121,6 +188,59 @@
         const statusEl = document.getElementById('status');
         statusEl.innerText = msg;
         setTimeout(() => { statusEl.innerText = ""; }, 2000);
+    }
+
+    // 画像選択時の処理（容量節約のため自動で小さくリサイズ）
+    function handleImageSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                const maxSize = 240; // 最大240pxにリサイズ
+                let width = img.width;
+                let height = img.height;
+
+                if (width > height && width > maxSize) {
+                    height = Math.round((height * maxSize) / width);
+                    width = maxSize;
+                } else if (height > maxSize) {
+                    width = Math.round((width * maxSize) / height);
+                    height = maxSize;
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+
+                currentImageData = canvas.toDataURL('image/jpeg', 0.75);
+                showImagePreview(currentImageData);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function showImagePreview(dataUrl) {
+        const wrap = document.getElementById('image-preview-wrap');
+        const preview = document.getElementById('image-preview');
+        if (dataUrl) {
+            preview.src = dataUrl;
+            wrap.style.display = "flex";
+        } else {
+            preview.src = "";
+            wrap.style.display = "none";
+        }
+    }
+
+    function clearImage() {
+        currentImageData = "";
+        document.getElementById('input-image').value = "";
+        showImagePreview("");
     }
 
     // 追加・更新処理
@@ -135,28 +255,37 @@
         }
 
         if (editingId !== null) {
-            // 既存の項目を更新
             const target = plantData.find(item => item.id === editingId);
             if (target) {
+                const prev = { ...target };
                 target.name = name;
                 target.size = size;
                 target.price = price;
+                target.image = currentImageData;
+                if (!saveToStorage()) {
+                    Object.assign(target, prev);
+                    return;
+                }
             }
             showStatus("価格を更新しました！");
         } else {
-            // 新規追加
             const newItem = {
                 id: Date.now(),
                 name: name,
                 size: size,
-                price: price
+                price: price,
+                image: currentImageData
             };
             plantData.push(newItem);
+            if (!saveToStorage()) {
+                plantData.pop();
+                return;
+            }
             showStatus("追加しました！");
         }
 
-        saveToStorage();
         cancelEdit();
+        renderAllList();
         searchPlant();
     }
 
@@ -169,11 +298,14 @@
         document.getElementById('input-name').value = target.name;
         document.getElementById('input-size').value = target.size === "-" ? "" : target.size;
         document.getElementById('input-price').value = target.price;
+        currentImageData = target.image || "";
+        document.getElementById('input-image').value = "";
+        showImagePreview(currentImageData);
 
         document.getElementById('form-title').innerText = "✎ 価格を編集";
         document.getElementById('save-btn').innerText = "変更を保存";
         document.getElementById('cancel-btn').style.display = "block";
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        document.querySelector('.form-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     // 編集キャンセル・フォームリセット
@@ -182,6 +314,7 @@
         document.getElementById('input-name').value = "";
         document.getElementById('input-size').value = "";
         document.getElementById('input-price').value = "";
+        clearImage();
 
         document.getElementById('form-title').innerText = "＋ 新しい価格を追加";
         document.getElementById('save-btn').innerText = "追加する";
@@ -195,59 +328,87 @@
         if (editingId === id) cancelEdit();
         saveToStorage();
         showStatus("削除しました");
+        renderAllList();
         searchPlant();
     }
 
-    // 検索・一覧表示
+    // グループ化したHTMLを生成する共通関数
+    function buildGroupedHtml(items) {
+        const grouped = {};
+        items.forEach(p => {
+            if (!grouped[p.name]) grouped[p.name] = [];
+            grouped[p.name].push(p);
+        });
+
+        let html = "";
+        for (let name in grouped) {
+            html += `<div class="plant-group">`;
+            html += `<div class="plant-name">${escapeHtml(name)}</div>`;
+            html += grouped[name].map(p => `
+                <div class="price-row">
+                    <div class="item-info">
+                        ${p.image ? `<img class="item-thumb" src="${p.image}" alt="${escapeHtml(p.name)}">` : ''}
+                        <span class="size-label">${escapeHtml(p.size)}</span>
+                    </div>
+                    <div class="price-area">
+                        <span class="price-value">${escapeHtml(p.price)}円</span>
+                        <button class="btn btn-edit" onclick="startEdit(${p.id})">編集</button>
+                        <button class="btn btn-delete" onclick="deleteItem(${p.id})">削除</button>
+                    </div>
+                </div>
+            `).join('');
+            html += `</div>`;
+        }
+        return html;
+    }
+
+    // 検索欄の下に検索結果を表示
     function searchPlant() {
         const input = document.getElementById('search-input').value.trim();
-        const priceList = document.getElementById('price-list');
-        const noResultMsg = document.getElementById('no-result-msg');
+        const box = document.getElementById('search-results-box');
+        const listEl = document.getElementById('search-result-list');
+        const countEl = document.getElementById('search-count');
 
-        let matches = plantData;
-        if (input !== "") {
-            const keywords = input.split(/[\s ]+/);
-            matches = plantData.filter(p =>
-                keywords.some(key => p.name && p.name.includes(key))
-            );
+        if (input === "") {
+            box.style.display = "none";
+            listEl.innerHTML = "";
+            return;
         }
 
+        const keywords = input.split(/[\s ]+/);
+        const matches = plantData.filter(p =>
+            keywords.some(key => p.name && p.name.includes(key))
+        );
+
+        box.style.display = "block";
+        countEl.innerText = `検索結果: ${matches.length}件`;
+
         if (matches.length > 0) {
-            noResultMsg.innerText = "";
-
-            // 品種ごとにグループ化して表示
-            const grouped = {};
-            matches.forEach(p => {
-                if (!grouped[p.name]) grouped[p.name] = [];
-                grouped[p.name].push(p);
-            });
-
-            let html = "";
-            for (let name in grouped) {
-                html += `<div class="plant-group">`;
-                html += `<div class="plant-name">${escapeHtml(name)}</div>`;
-                html += grouped[name].map(p => `
-                    <div class="price-row">
-                        <span class="size-label">${escapeHtml(p.size)}</span>
-                        <div class="price-area">
-                            <span class="price-value">${escapeHtml(p.price)}円</span>
-                            <button class="btn btn-edit" onclick="startEdit(${p.id})">編集</button>
-                            <button class="btn btn-delete" onclick="deleteItem(${p.id})">削除</button>
-                        </div>
-                    </div>
-                `).join('');
-                html += `</div>`;
-            }
-            priceList.innerHTML = html;
+            listEl.innerHTML = buildGroupedHtml(matches);
         } else {
-            priceList.innerHTML = "";
-            noResultMsg.innerText = input === ""
-                ? "データがまだありません。上のフォームから追加してください。"
-                : "該当する品種が見つかりませんでした。";
+            listEl.innerHTML = `<div class="no-result" style="margin: 6px 0;">該当する品種が見つかりませんでした。</div>`;
         }
     }
 
-    // 簡易的なXSS対策
+    function clearSearch() {
+        document.getElementById('search-input').value = "";
+        searchPlant();
+    }
+
+    // 下部の「登録済み一覧」を常に全件表示
+    function renderAllList() {
+        const listEl = document.getElementById('all-price-list');
+        const noDataMsg = document.getElementById('no-data-msg');
+
+        if (plantData.length > 0) {
+            noDataMsg.innerText = "";
+            listEl.innerHTML = buildGroupedHtml(plantData);
+        } else {
+            listEl.innerHTML = "";
+            noDataMsg.innerText = "データがまだありません。上のフォームから追加してください。";
+        }
+    }
+
     function escapeHtml(str) {
         return String(str)
             .replace(/&/g, "&amp;")
@@ -257,7 +418,6 @@
             .replace(/'/g, "&#039;");
     }
 
-    // 起動時に実行
     loadData();
 </script>
 
