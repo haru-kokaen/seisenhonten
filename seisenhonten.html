@@ -43,10 +43,16 @@
             border: 1px solid #c8e6c9; border-radius: 10px;
         }
         .form-title { font-size: 0.95rem; font-weight: bold; color: #2e7d32; margin-bottom: 10px; }
-        .form-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .form-row { display: flex; gap: 8px; margin-bottom: 10px; }
+        .form-row.half > input {
+            flex: 1 1 0; width: 50%; min-width: 0;
+        }
+        .form-row.full > input {
+            width: 100%; min-width: 0;
+        }
         .form-row input[type="text"],
         .form-row input[type="number"] {
-            flex: 1; min-width: 120px; padding: 10px; font-size: 14px;
+            padding: 10px; font-size: 14px;
             border: 1px solid #a5d6a7; border-radius: 8px; box-sizing: border-box;
         }
 
@@ -120,12 +126,14 @@
     <!-- 追加・編集フォーム -->
     <div class="form-card">
         <div id="form-title" class="form-title">＋ 新しい価格を追加</div>
-        <div class="form-row">
+        <div class="form-row half">
             <input type="text" id="input-name" placeholder="品種名 * (例: パンジー)">
+            <input type="text" id="input-size" placeholder="サイズ (例: 3号ポット)">
+        </div>
+        <div class="form-row full">
             <input type="text" id="input-kanji-aliases" placeholder="漢字・別名 (例: 三色菫, 遊蝶花)">
         </div>
-        <div class="form-row">
-            <input type="text" id="input-size" placeholder="サイズ (例: 3号ポット)">
+        <div class="form-row full">
             <input type="number" id="input-price" placeholder="価格 * (数字のみ)">
         </div>
         <div class="image-input-area">
@@ -160,7 +168,6 @@
     let editingId = null;
     let currentImageData = "";
 
-    // 漢字・別名文字列を配列へ正規化（旧データの kanji / aliases にも対応）
     function parseKanjiAliases(raw, legacyKanji = "", legacyAliases = []) {
         const list = [];
         const pushFromValue = (val) => {
@@ -184,7 +191,6 @@
         return Array.from(new Set(list));
     }
 
-    // データの読み込み
     function loadData() {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
@@ -225,7 +231,6 @@
         setTimeout(() => { statusEl.innerText = ""; }, 2000);
     }
 
-    // 画像選択時の処理（リサイズして保存）
     function handleImageSelect(event) {
         const file = event.target.files[0];
         if (!file) return;
@@ -278,7 +283,6 @@
         showImagePreview("");
     }
 
-    // 追加・更新処理
     function saveItem() {
         const name = document.getElementById('input-name').value.trim();
         const kanjiAliases = parseKanjiAliases(document.getElementById('input-kanji-aliases').value);
@@ -327,7 +331,6 @@
         searchPlant();
     }
 
-    // 編集モード開始
     function startEdit(id) {
         const target = plantData.find(item => item.id === id);
         if (!target) return;
@@ -347,7 +350,6 @@
         document.querySelector('.form-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    // 編集キャンセル・フォームリセット
     function cancelEdit() {
         editingId = null;
         document.getElementById('input-name').value = "";
@@ -361,7 +363,6 @@
         document.getElementById('cancel-btn').style.display = "none";
     }
 
-    // 削除処理
     function deleteItem(id) {
         if (!confirm("このデータを削除しますか？")) return;
         plantData = plantData.filter(item => item.id !== id);
@@ -372,7 +373,6 @@
         searchPlant();
     }
 
-    // あいうえお順でグループ化したHTMLを生成
     function buildGroupedHtml(items) {
         const grouped = {};
         items.forEach(p => {
@@ -424,7 +424,6 @@
         }).join('');
     }
 
-    // 検索欄の下に検索結果を表示（品種名・漢字・別名・サイズ対応）
     function searchPlant() {
         const input = document.getElementById('search-input').value.trim();
         const box = document.getElementById('search-results-box');
@@ -462,7 +461,6 @@
         searchPlant();
     }
 
-    // 下部の「登録済み一覧」を常に全件表示（あいうえお順）
     function renderAllList() {
         const listEl = document.getElementById('all-price-list');
         const noDataMsg = document.getElementById('no-data-msg');
