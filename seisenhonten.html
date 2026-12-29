@@ -122,10 +122,9 @@
         <div id="form-title" class="form-title">＋ 新しい価格を追加</div>
         <div class="form-row">
             <input type="text" id="input-name" placeholder="品種名 * (例: パンジー)">
-            <input type="text" id="input-kanji" placeholder="漢字名 (例: 三色菫)">
+            <input type="text" id="input-kanji-aliases" placeholder="漢字・別名 (例: 三色菫, 遊蝶花)">
         </div>
         <div class="form-row">
-            <input type="text" id="input-aliases" placeholder="別名 (例: 遊蝶花, ビオラ系)">
             <input type="text" id="input-size" placeholder="サイズ (例: 3号ポット)">
             <input type="number" id="input-price" placeholder="価格 * (数字のみ)">
         </div>
@@ -153,22 +152,36 @@
     const STORAGE_KEY = "kokkaen_plant_prices_v1";
 
     const defaultData = [
-        { id: 1, name: "パンジー", kanji: "三色菫", aliases: ["遊蝶花"], size: "3号ポット", price: "120", image: "" },
-        { id: 2, name: "シクラメン", kanji: "篝火花", aliases: ["豚の饅頭"], size: "5号鉢", price: "980", image: "" }
+        { id: 1, name: "パンジー", kanjiAliases: ["三色菫", "遊蝶花"], size: "3号ポット", price: "120", image: "" },
+        { id: 2, name: "シクラメン", kanjiAliases: ["篝火花", "豚の饅頭"], size: "5号鉢", price: "980", image: "" }
     ];
 
     let plantData = [];
     let editingId = null;
     let currentImageData = "";
 
-    // 別名文字列を配列へ正規化（読点・カンマ・全角/半角スラッシュ対応）
-    function parseAliases(raw) {
-        if (Array.isArray(raw)) return raw.map(s => String(s).trim()).filter(Boolean);
-        if (!raw) return [];
-        return String(raw)
-            .split(/[,、，/／]+/)
-            .map(s => s.trim())
-            .filter(Boolean);
+    // 漢字・別名文字列を配列へ正規化（旧データの kanji / aliases にも対応）
+    function parseKanjiAliases(raw, legacyKanji = "", legacyAliases = []) {
+        const list = [];
+        const pushFromValue = (val) => {
+            if (Array.isArray(val)) {
+                val.forEach(s => {
+                    const trimmed = String(s).trim();
+                    if (trimmed) list.push(trimmed);
+                });
+            } else if (val) {
+                String(val)
+                    .split(/[,、，/／]+/)
+                    .map(s => s.trim())
+                    .filter(Boolean)
+                    .forEach(s => list.push(s));
+            }
+        };
+
+        pushFromValue(raw);
+        pushFromValue(legacyKanji);
+        pushFromValue(legacyAliases);
+        return Array.from(new Set(list));
     }
 
     // データの読み込み
@@ -180,8 +193,7 @@
                 plantData = Array.isArray(parsed) ? parsed.map(item => ({
                     id: item.id,
                     name: item.name || "",
-                    kanji: item.kanji || "",
-                    aliases: parseAliases(item.aliases),
+                    kanjiAliases: parseKanjiAliases(item.kanjiAliases, item.kanji, item.aliases),
                     size: item.size || "-",
                     price: String(item.price ?? ""),
                     image: item.image || ""
@@ -269,8 +281,7 @@
     // 追加・更新処理
     function saveItem() {
         const name = document.getElementById('input-name').value.trim();
-        const kanji = document.getElementById('input-kanji').value.trim();
-        const aliases = parseAliases(document.getElementById('input-aliases').value);
+        const kanjiAliases = parseKanjiAliases(document.getElementById('input-kanji-aliases').value);
         const size = document.getElementById('input-size').value.trim() || "-";
         const price = document.getElementById('input-price').value.trim();
 
@@ -282,10 +293,9 @@
         if (editingId !== null) {
             const target = plantData.find(item => item.id === editingId);
             if (target) {
-                const prev = { ...target, aliases: [...target.aliases] };
+                const prev = { ...target, kanjiAliases: [...target.kanjiAliases] };
                 target.name = name;
-                target.kanji = kanji;
-                target.aliases = aliases;
+                target.kanjiAliases = kanjiAliases;
                 target.size = size;
                 target.price = price;
                 target.image = currentImageData;
@@ -299,8 +309,7 @@
             const newItem = {
                 id: Date.now(),
                 name,
-                kanji,
-                aliases,
+                kanjiAliases,
                 size,
                 price,
                 image: currentImageData
@@ -325,8 +334,7 @@
 
         editingId = id;
         document.getElementById('input-name').value = target.name || "";
-        document.getElementById('input-kanji').value = target.kanji || "";
-        document.getElementById('input-aliases').value = (target.aliases || []).join("、");
+        document.getElementById('input-kanji-aliases').value = (target.kanjiAliases || []).join("、");
         document.getElementById('input-size').value = target.size === "-" ? "" : target.size;
         document.getElementById('input-price').value = target.price || "";
         currentImageData = target.image || "";
@@ -343,8 +351,7 @@
     function cancelEdit() {
         editingId = null;
         document.getElementById('input-name').value = "";
-        document.getElementById('input-kanji').value = "";
-        document.getElementById('input-aliases').value = "";
+        document.getElementById('input-kanji-aliases').value = "";
         document.getElementById('input-size').value = "";
         document.getElementById('input-price').value = "";
         clearImage();
@@ -373,13 +380,11 @@
             if (!grouped[key]) {
                 grouped[key] = {
                     name: key,
-                    kanjiSet: new Set(),
-                    aliasSet: new Set(),
+                    kanjiAliasSet: new Set(),
                     rows: []
                 };
             }
-            if (p.kanji) grouped[key].kanjiSet.add(p.kanji);
-            (p.aliases || []).forEach(a => grouped[key].aliasSet.add(a));
+            (p.kanjiAliases || []).forEach(v => grouped[key].kanjiAliasSet.add(v));
             grouped[key].rows.push(p);
         });
 
@@ -389,12 +394,7 @@
 
         return sortedNames.map(name => {
             const group = grouped[name];
-            const kanjiText = Array.from(group.kanjiSet).join(" / ");
-            const aliasText = Array.from(group.aliasSet).join("、");
-
-            const subParts = [];
-            if (kanjiText) subParts.push(`漢字: ${escapeHtml(kanjiText)}`);
-            if (aliasText) subParts.push(`別名: ${escapeHtml(aliasText)}`);
+            const kanjiAliasText = Array.from(group.kanjiAliasSet).join("、");
 
             const sortedRows = [...group.rows].sort((a, b) =>
                 String(a.size || "").localeCompare(String(b.size || ""), 'ja', { sensitivity: 'base' })
@@ -404,7 +404,7 @@
                 <div class="plant-group">
                     <div class="plant-header">
                         <div class="plant-name">${escapeHtml(name)}</div>
-                        ${subParts.length > 0 ? `<div class="plant-sub">${subParts.join(" ｜ ")}</div>` : ""}
+                        ${kanjiAliasText ? `<div class="plant-sub">漢字・別名: ${escapeHtml(kanjiAliasText)}</div>` : ""}
                     </div>
                     ${sortedRows.map(p => `
                         <div class="price-row">
@@ -441,53 +441,11 @@
         const matches = plantData.filter(p => {
             const searchable = [
                 p.name || "",
-                p.kanji || "",
-                ...(p.aliases || []),
+                ...(p.kanjiAliases || []),
                 p.size || ""
             ].join(" ");
             return keywords.some(key => searchable.includes(key));
         });
 
         box.style.display = "block";
-        countEl.innerText = `検索結果: ${matches.length}件`;
-
-        if (matches.length > 0) {
-            listEl.innerHTML = buildGroupedHtml(matches);
-        } else {
-            listEl.innerHTML = `<div class="no-result" style="margin: 6px 0;">該当する品種が見つかりませんでした。</div>`;
-        }
-    }
-
-    function clearSearch() {
-        document.getElementById('search-input').value = "";
-        searchPlant();
-    }
-
-    // 下部の「登録済み一覧」を常に全件表示（あいうえお順）
-    function renderAllList() {
-        const listEl = document.getElementById('all-price-list');
-        const noDataMsg = document.getElementById('no-data-msg');
-
-        if (plantData.length > 0) {
-            noDataMsg.innerText = "";
-            listEl.innerHTML = buildGroupedHtml(plantData);
-        } else {
-            listEl.innerHTML = "";
-            noDataMsg.innerText = "データがまだありません。上のフォームから追加してください。";
-        }
-    }
-
-    function escapeHtml(str) {
-        return String(str)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#039;");
-    }
-
-    loadData();
-</script>
-
-</body>
-</html>
+        countEl.inner
