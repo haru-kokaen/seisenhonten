@@ -448,4 +448,45 @@
         });
 
         box.style.display = "block";
-        countEl.inner
+        countEl.innerText = `検索結果: ${matches.length}件`;
+
+        if (matches.length > 0) {
+            listEl.innerHTML = buildGroupedHtml(matches);
+        } else {
+            listEl.innerHTML = `<div class="no-result" style="margin: 6px 0;">該当する品種が見つかりませんでした。</div>`;
+        }
+    }
+
+    function clearSearch() {
+        document.getElementById('search-input').value = "";
+        searchPlant();
+    }
+
+    // 下部の「登録済み一覧」を常に全件表示（あいうえお順）
+    function renderAllList() {
+        const listEl = document.getElementById('all-price-list');
+        const noDataMsg = document.getElementById('no-data-msg');
+
+        if (plantData.length > 0) {
+            noDataMsg.innerText = "";
+            listEl.innerHTML = buildGroupedHtml(plantData);
+        } else {
+            listEl.innerHTML = "";
+            noDataMsg.innerText = "データがまだありません。上のフォームから追加してください。";
+        }
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    loadData();
+</script>
+
+</body>
+</html>
