@@ -8,7 +8,7 @@
         body { font-family: "Helvetica Neue", Arial, sans-serif; padding: 20px; background: #f0f4f0; color: #333; margin: 0; }
         .container { max-width: 500px; margin: 20px auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
         h1 { font-size: 1.2rem; color: #2e7d32; text-align: center; margin-bottom: 20px; }
-        
+
         /* 検索ボックス */
         #search-input {
             width: 100%; padding: 15px; font-size: 18px; border: 2px solid #a5d6a7; border-radius: 10px;
@@ -16,134 +16,247 @@
         }
         #search-input:focus { border-color: #4CAF50; }
 
+        /* 追加・編集フォーム */
+        .form-card {
+            margin-top: 20px; padding: 15px; background: #f9fdf9;
+            border: 1px solid #c8e6c9; border-radius: 10px;
+        }
+        .form-title { font-size: 0.95rem; font-weight: bold; color: #2e7d32; margin-bottom: 10px; }
+        .form-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .form-row input {
+            flex: 1; min-width: 90px; padding: 10px; font-size: 15px;
+            border: 1px solid #a5d6a7; border-radius: 8px; box-sizing: border-box;
+        }
+        .btn {
+            padding: 10px 14px; font-size: 14px; border: none; border-radius: 8px;
+            cursor: pointer; font-weight: bold; transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.85; }
+        .btn-add { background: #4CAF50; color: white; width: 100%; }
+        .btn-cancel { background: #9e9e9e; color: white; margin-top: 6px; width: 100%; display: none; }
+        .btn-edit { background: #e8f5e9; color: #2e7d32; padding: 5px 10px; font-size: 12px; }
+        .btn-delete { background: #fce4ec; color: #d81b60; padding: 5px 10px; font-size: 12px; margin-left: 4px; }
+
         /* 結果表示エリア */
-        #result-display { margin-top: 25px; display: none; border-top: 3px solid #4CAF50; padding-top: 15px; }
-        .plant-name { font-size: 1.5rem; font-weight: bold; color: #1b5e20; margin-bottom: 15px; }
-        
+        #result-display { margin-top: 25px; border-top: 3px solid #4CAF50; padding-top: 15px; }
+        .plant-group { margin-bottom: 20px; border-bottom: 2px solid #e8f5e9; padding-bottom: 8px; }
+        .plant-name { font-size: 1.4rem; font-weight: bold; color: #1b5e20; margin-bottom: 10px; }
+
         /* 価格リストの行 */
         .price-row {
             display: flex; justify-content: space-between; align-items: center;
-            padding: 12px 0; border-bottom: 1px solid #eee;
+            padding: 10px 0; border-bottom: 1px solid #eee; gap: 8px;
         }
         .price-row:last-child { border-bottom: none; }
-        .size-label { font-size: 1.1rem; color: #555; background: #e8f5e9; padding: 2px 8px; border-radius: 4px; }
-        .price-value { font-size: 1.6rem; color: #d81b60; font-weight: bold; }
+        .size-label { font-size: 1rem; color: #555; background: #e8f5e9; padding: 3px 8px; border-radius: 4px; }
+        .price-area { display: flex; align-items: center; gap: 8px; }
+        .price-value { font-size: 1.4rem; color: #d81b60; font-weight: bold; white-space: nowrap; }
 
         .no-result { color: #999; text-align: center; margin-top: 20px; font-size: 0.9rem; }
-        .loading { font-size: 0.8rem; color: #4CAF50; text-align: center; margin-bottom: 10px; }
+        .status-msg { font-size: 0.85rem; color: #2e7d32; text-align: center; min-height: 1.2em; margin-top: 8px; }
     </style>
 </head>
 <body>
 
 <div class="container">
     <h1>国華園 苗価格チェッカー</h1>
-    <div id="status" class="loading">データ読み込み中...</div>
-    
-    <input type="text" id="search-input" placeholder="品種名を入力 (例: パンジー)" oninput="searchPlant()">
 
+    <input type="text" id="search-input" placeholder="品種名を入力 (例: パンジー)" oninput="searchPlant()">
+    <div id="status" class="status-msg"></div>
+
+    <!-- 追加・編集フォーム -->
+    <div class="form-card">
+        <div id="form-title" class="form-title">＋ 新しい価格を追加</div>
+        <div class="form-row">
+            <input type="text" id="input-name" placeholder="品種名 (例: パンジー)">
+            <input type="text" id="input-size" placeholder="サイズ (例: 3号ポット)">
+            <input type="number" id="input-price" placeholder="価格 (数字のみ)">
+        </div>
+        <button id="save-btn" class="btn btn-add" onclick="saveItem()">追加する</button>
+        <button id="cancel-btn" class="btn btn-cancel" onclick="cancelEdit()">編集をキャンセル</button>
+    </div>
+
+    <!-- 検索結果 / 一覧表示 -->
     <div id="result-display">
-        <div id="target-name" class="plant-name"></div>
         <div id="price-list"></div>
     </div>
-    <div id="no-result-msg" class="no-result">検索結果はここに表示されます</div>
+    <div id="no-result-msg" class="no-result"></div>
 </div>
 
-
-
 <script>
-    // ここにスプレッドシートの「ウェブに公開(CSV)」のURLを直接貼ってください
-    const csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQhMzl365bxMFjCE-635-alvXeKAsdw-lcMnHQWL5Puw3GY2rVvgPAFmyrxyCW8tLvqojlhk9EZ5KYg/pub?gid=0&single=true&output=csv";
+    const STORAGE_KEY = "kokkaen_plant_prices_v1";
+
+    // 初回のみ入るサンプルデータ（不要なら空配列 [] にしてください）
+    const defaultData = [
+        { id: 1, name: "パンジー", size: "3号ポット", price: "120" },
+        { id: 2, name: "シクラメン", size: "5号鉢", price: "980" }
+    ];
 
     let plantData = [];
+    let editingId = null;
 
-    async function loadData() {
+    // データの読み込み
+    function loadData() {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+            try {
+                plantData = JSON.parse(saved);
+            } catch (e) {
+                plantData = [...defaultData];
+            }
+        } else {
+            plantData = [...defaultData];
+            saveToStorage();
+        }
+        searchPlant();
+    }
+
+    // ブラウザへ保存
+    function saveToStorage() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(plantData));
+    }
+
+    // メッセージ表示
+    function showStatus(msg) {
         const statusEl = document.getElementById('status');
-        try {
-            // mode: 'cors' を明示的に指定
-            const response = await fetch(csvUrl, { mode: 'cors' });
-            
-            if (!response.ok) {
-                throw new Error(`HTTPエラー! ステータス: ${response.status}`);
-            }
+        statusEl.innerText = msg;
+        setTimeout(() => { statusEl.innerText = ""; }, 2000);
+    }
 
-            const text = await response.text();
-            
-            // データが正しく取得できているかチェック
-            if (!text || text.length < 10) {
-                throw new Error("データが空か、正しく取得できていません。");
-            }
+    // 追加・更新処理
+    function saveItem() {
+        const name = document.getElementById('input-name').value.trim();
+        const size = document.getElementById('input-size').value.trim() || "-";
+        const price = document.getElementById('input-price').value.trim();
 
-            const rows = text.split(/\r?\n/).filter(row => row.trim() !== ''); 
-            plantData = rows.slice(1).map(row => {
-                const columns = row.split(',');
-                return {
-                    name: columns[0] ? columns[0].trim() : "名前なし",
-                    size: columns[1] ? columns[1].trim() : "-",
-                    price: columns[2] ? columns[2].trim() : "価格なし"
-                };
+        if (!name || !price) {
+            alert("「品種名」と「価格」を入力してください。");
+            return;
+        }
+
+        if (editingId !== null) {
+            // 既存の項目を更新
+            const target = plantData.find(item => item.id === editingId);
+            if (target) {
+                target.name = name;
+                target.size = size;
+                target.price = price;
+            }
+            showStatus("価格を更新しました！");
+        } else {
+            // 新規追加
+            const newItem = {
+                id: Date.now(),
+                name: name,
+                size: size,
+                price: price
+            };
+            plantData.push(newItem);
+            showStatus("追加しました！");
+        }
+
+        saveToStorage();
+        cancelEdit();
+        searchPlant();
+    }
+
+    // 編集モード開始
+    function startEdit(id) {
+        const target = plantData.find(item => item.id === id);
+        if (!target) return;
+
+        editingId = id;
+        document.getElementById('input-name').value = target.name;
+        document.getElementById('input-size').value = target.size === "-" ? "" : target.size;
+        document.getElementById('input-price').value = target.price;
+
+        document.getElementById('form-title').innerText = "✎ 価格を編集";
+        document.getElementById('save-btn').innerText = "変更を保存";
+        document.getElementById('cancel-btn').style.display = "block";
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 編集キャンセル・フォームリセット
+    function cancelEdit() {
+        editingId = null;
+        document.getElementById('input-name').value = "";
+        document.getElementById('input-size').value = "";
+        document.getElementById('input-price').value = "";
+
+        document.getElementById('form-title').innerText = "＋ 新しい価格を追加";
+        document.getElementById('save-btn').innerText = "追加する";
+        document.getElementById('cancel-btn').style.display = "none";
+    }
+
+    // 削除処理
+    function deleteItem(id) {
+        if (!confirm("このデータを削除しますか？")) return;
+        plantData = plantData.filter(item => item.id !== id);
+        if (editingId === id) cancelEdit();
+        saveToStorage();
+        showStatus("削除しました");
+        searchPlant();
+    }
+
+    // 検索・一覧表示
+    function searchPlant() {
+        const input = document.getElementById('search-input').value.trim();
+        const priceList = document.getElementById('price-list');
+        const noResultMsg = document.getElementById('no-result-msg');
+
+        let matches = plantData;
+        if (input !== "") {
+            const keywords = input.split(/[\s ]+/);
+            matches = plantData.filter(p =>
+                keywords.some(key => p.name && p.name.includes(key))
+            );
+        }
+
+        if (matches.length > 0) {
+            noResultMsg.innerText = "";
+
+            // 品種ごとにグループ化して表示
+            const grouped = {};
+            matches.forEach(p => {
+                if (!grouped[p.name]) grouped[p.name] = [];
+                grouped[p.name].push(p);
             });
 
-            statusEl.innerText = "データ更新完了！";
-            statusEl.style.color = "#2e7d32";
-            setTimeout(() => { statusEl.style.display = 'none'; }, 2000);
-
-        } catch (e) {
-            console.error("エラー:", e);
-            statusEl.innerText = "読み込みエラー詳細: " + e.message;
-            statusEl.style.color = "red";
+            let html = "";
+            for (let name in grouped) {
+                html += `<div class="plant-group">`;
+                html += `<div class="plant-name">${escapeHtml(name)}</div>`;
+                html += grouped[name].map(p => `
+                    <div class="price-row">
+                        <span class="size-label">${escapeHtml(p.size)}</span>
+                        <div class="price-area">
+                            <span class="price-value">${escapeHtml(p.price)}円</span>
+                            <button class="btn btn-edit" onclick="startEdit(${p.id})">編集</button>
+                            <button class="btn btn-delete" onclick="deleteItem(${p.id})">削除</button>
+                        </div>
+                    </div>
+                `).join('');
+                html += `</div>`;
+            }
+            priceList.innerHTML = html;
+        } else {
+            priceList.innerHTML = "";
+            noResultMsg.innerText = input === ""
+                ? "データがまだありません。上のフォームから追加してください。"
+                : "該当する品種が見つかりませんでした。";
         }
     }
 
-function searchPlant() {
-    const input = document.getElementById('search-input').value.trim();
-    const display = document.getElementById('result-display');
-    const priceList = document.getElementById('price-list');
-    
-    if (input === "") {
-        display.style.display = "none";
-        return;
+    // 簡易的なXSS対策
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
     }
 
-    // スペース（全角・半角両方）で入力を分割して配列にする
-    const keywords = input.split(/[\s　]+/);
-
-    // キーワードのいずれかに一致するデータをすべて抽出
-    const matches = plantData.filter(p => {
-        return keywords.some(key => p.name && p.name.includes(key));
-    });
-
-    if (matches.length > 0) {
-        display.style.display = "block";
-        
-        // 品種ごとにグループ化して表示
-        // ン と入力しても、パンジーの塊、シクラメンの塊に分かれて表示されます
-        const grouped = {};
-        matches.forEach(p => {
-            if (!grouped[p.name]) grouped[p.name] = [];
-            grouped[p.name].push(p);
-        });
-
-        let html = "";
-        for (let name in grouped) {
-            html += `<div style="margin-bottom: 20px; border-bottom: 2px solid #e8f5e9;">`;
-            html += `<div class="plant-name">${name}</div>`; // 品種名を見出しに
-            html += grouped[name].map(p => `
-                <div class="price-row">
-                    <span class="size-label">${p.size}</span>
-                    <span class="price-value">${p.price}円</span>
-                </div>
-            `).join('');
-            html += `</div>`;
-        }
-        
-        // 元の target-name は不要になるので空にするか、ここ自体を書き換え
-        document.getElementById('target-name').innerText = ""; 
-        priceList.innerHTML = html;
-
-    } else {
-        display.style.display = "none";
-    }
-}
     // 起動時に実行
     loadData();
 </script>
