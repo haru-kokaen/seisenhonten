@@ -44,15 +44,6 @@
             padding: 10px; font-size: 14px; border: 1px solid #a5d6a7; border-radius: 8px; box-sizing: border-box;
         }
 
-        .image-input-area {
-            display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
-            font-size: 0.85rem; color: #555; flex-wrap: wrap;
-        }
-        .image-preview-wrap { display: none; align-items: center; gap: 8px; }
-        #image-preview {
-            width: 56px; height: 56px; object-fit: cover; border-radius: 6px; border: 1px solid #c8e6c9;
-        }
-
         .btn {
             padding: 10px 14px; font-size: 14px; border: none; border-radius: 8px;
             cursor: pointer; font-weight: bold; transition: opacity 0.2s;
@@ -63,7 +54,6 @@
         .btn-cancel { background: #9e9e9e; color: white; margin-top: 6px; width: 100%; display: none; }
         .btn-edit { background: #e8f5e9; color: #2e7d32; padding: 5px 10px; font-size: 12px; }
         .btn-delete { background: #fce4ec; color: #d81b60; padding: 5px 10px; font-size: 12px; }
-        .btn-remove-img { background: #eee; color: #555; padding: 4px 8px; font-size: 11px; }
 
         .plant-group { margin-bottom: 16px; border-bottom: 2px solid #e8f5e9; padding-bottom: 8px; }
         .plant-group:last-child { border-bottom: none; margin-bottom: 0; }
@@ -76,11 +66,8 @@
             padding: 8px 0; border-bottom: 1px solid #eee; gap: 8px;
         }
         .price-row:last-child { border-bottom: none; }
-        .item-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .item-thumb {
-            width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; flex-shrink: 0;
-        }
-        .size-label { font-size: 0.95rem; color: #555; background: #e8f5e9; padding: 3px 8px; border-radius: 4px; }
+        .item-info { display: flex; flex-direction: column; min-width: 0; }
+        .size-label { font-size: 0.95rem; color: #555; background: #e8f5e9; padding: 3px 8px; border-radius: 4px; width: fit-content; }
         .item-updated { font-size: 0.72rem; color: #888; margin-top: 3px; }
         .price-area { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
         .price-value { font-size: 1.25rem; color: #d81b60; font-weight: bold; white-space: nowrap; }
@@ -121,14 +108,6 @@
         <div class="form-row full">
             <input type="number" id="input-price" placeholder="価格 * (数字のみ)">
         </div>
-        <div class="image-input-area">
-            <label for="input-image">画像（任意）:</label>
-            <input type="file" id="input-image" accept="image/*">
-            <div id="image-preview-wrap" class="image-preview-wrap">
-                <img id="image-preview" src="" alt="プレビュー">
-                <button type="button" class="btn btn-remove-img" id="remove-img-btn">画像を削除</button>
-            </div>
-        </div>
         <button type="button" id="save-btn" class="btn btn-add">追加する</button>
         <button type="button" id="cancel-btn" class="btn btn-cancel">編集をキャンセル</button>
     </div>
@@ -140,20 +119,11 @@
     <div id="no-data-msg" class="no-result"></div>
 </div>
 
-<script type="module">
-    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-    const SUPABASE_URL = 'https://skcwqmmyutuxoloyaavg.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_fLr8C_mt64la3Q1tpEEWkQ_AFwiYF1D';
-    const BUCKET_NAME = 'plant-images';
-    const TABLE_NAME = 'plant_prices';
-
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+<script>
+    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxKzoOIsX3DV8YzwLBQl9ILJbhYlpckIXQcdFLCuhckMKJkpSf83fFVT2LO9RCHDnU/exec';
 
     let plantData = [];
     let editingId = null;
-    let currentImageUrl = "";
-    let pendingImageBlob = null;
     let isSaving = false;
 
     function parseKanjiAliases(raw) {
@@ -171,11 +141,8 @@
         const d = new Date(isoStr);
         if (Number.isNaN(d.getTime())) return "-";
         return new Intl.DateTimeFormat('ja-JP', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit'
         }).format(d);
     }
 
@@ -186,7 +153,7 @@
             return;
         }
         const latestMs = Math.max(...plantData.map(p => {
-            const t = new Date(p.updatedAt || p.createdAt || 0).getTime();
+            const t = new Date(p.updatedAt || 0).getTime();
             return Number.isNaN(t) ? 0 : t;
         }));
         el.textContent = latestMs > 0
@@ -205,99 +172,39 @@
         }
     }
 
+    async function postToGas(payload) {
+        const res = await fetch(GAS_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'GAS処理に失敗しました');
+        return json;
+    }
+
     async function loadData() {
-        showStatus("データを読み込み中...");
-        const { data, error } = await supabase
-            .from(TABLE_NAME)
-            .select('*')
-            .order('name', { ascending: true });
-
-        if (error) {
-            showStatus("読み込みエラー: " + error.message, true);
-            return;
+        showStatus("スプレッドシートから読み込み中...");
+        try {
+            const res = await fetch(GAS_URL, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
+            const json = await res.json();
+            plantData = (json.items || []).map(row => ({
+                id: row.id,
+                name: row.name || "",
+                size: row.size || "-",
+                kanjiAliases: parseKanjiAliases(row.kanjiAliases),
+                price: String(row.price ?? ""),
+                updatedAt: row.updatedAt || ""
+            }));
+            showStatus("");
+            updateGlobalLastUpdated();
+            renderAllList();
+            searchPlant();
+        } catch (e) {
+            showStatus("読み込みエラー: " + e.message, true);
         }
-
-        plantData = (data || []).map(row => ({
-            id: row.id,
-            name: row.name || "",
-            kanjiAliases: parseKanjiAliases(row.kanji_aliases),
-            size: row.size || "-",
-            price: String(row.price ?? ""),
-            image: row.image_url || "",
-            updatedAt: row.updated_at || row.created_at || "",
-            createdAt: row.created_at || ""
-        }));
-
-        showStatus("");
-        updateGlobalLastUpdated();
-        renderAllList();
-        searchPlant();
-    }
-
-    function handleImageSelect(event) {
-        const file = event.target.files?.[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                const maxSize = 600;
-                let width = img.width;
-                let height = img.height;
-                if (width > height && width > maxSize) {
-                    height = Math.round((height * maxSize) / width);
-                    width = maxSize;
-                } else if (height > maxSize) {
-                    width = Math.round((width * maxSize) / height);
-                    height = maxSize;
-                }
-
-                const canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-
-                canvas.toBlob((blob) => {
-                    if (!blob) return;
-                    pendingImageBlob = blob;
-                    currentImageUrl = "";
-                    const previewUrl = URL.createObjectURL(blob);
-                    showImagePreview(previewUrl);
-                }, 'image/jpeg', 0.8);
-            };
-            img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-    }
-
-    function showImagePreview(url) {
-        const wrap = document.getElementById('image-preview-wrap');
-        const img = document.getElementById('image-preview');
-        if (url) {
-            img.src = url;
-            wrap.style.display = "flex";
-        } else {
-            img.src = "";
-            wrap.style.display = "none";
-        }
-    }
-
-    function clearImage() {
-        pendingImageBlob = null;
-        currentImageUrl = "";
-        document.getElementById('input-image').value = "";
-        showImagePreview("");
-    }
-
-    async function uploadPendingImage() {
-        if (!pendingImageBlob) return currentImageUrl;
-        const path = `plants/${Date.now()}-${crypto.randomUUID()}.jpg`;
-        const { error } = await supabase.storage
-            .from(BUCKET_NAME)
-            .upload(path, pendingImageBlob, { contentType: 'image/jpeg', upsert: false });
-        if (error) throw error;
-        return supabase.storage.from(BUCKET_NAME).getPublicUrl(path).data.publicUrl;
     }
 
     async function saveItem() {
@@ -318,24 +225,19 @@
         showStatus("保存中...");
 
         try {
-            const imageUrl = await uploadPendingImage();
-            const nowIso = new Date().toISOString();
-            const payload = {
-                name,
-                size,
-                kanji_aliases: kanjiAliases,
-                price,
-                image_url: imageUrl,
-                updated_at: nowIso
-            };
-
-            const res = editingId !== null
-                ? await supabase.from(TABLE_NAME).update(payload).eq('id', editingId)
-                : await supabase.from(TABLE_NAME).insert(payload);
-
-            if (res.error) throw res.error;
-
-            showStatus(editingId !== null ? "価格を更新しました！" : "追加しました！");
+            if (editingId !== null) {
+                await postToGas({
+                    action: 'update',
+                    item: { id: editingId, name, size, kanjiAliases, price }
+                });
+                showStatus("価格を更新しました！");
+            } else {
+                await postToGas({
+                    action: 'add',
+                    item: { id: Date.now(), name, size, kanjiAliases, price }
+                });
+                showStatus("追加しました！");
+            }
             cancelEdit();
             await loadData();
         } catch (e) {
@@ -347,19 +249,14 @@
     }
 
     function startEdit(id) {
-        const target = plantData.find(item => item.id === id);
+        const target = plantData.find(item => String(item.id) === String(id));
         if (!target) return;
 
-        editingId = id;
+        editingId = target.id;
         document.getElementById('input-name').value = target.name || "";
         document.getElementById('input-size').value = target.size === "-" ? "" : target.size;
         document.getElementById('input-kanji-aliases').value = (target.kanjiAliases || []).join("、");
         document.getElementById('input-price').value = target.price || "";
-
-        pendingImageBlob = null;
-        currentImageUrl = target.image || "";
-        document.getElementById('input-image').value = "";
-        showImagePreview(currentImageUrl);
 
         document.getElementById('form-title').textContent = "✎ 価格を編集";
         document.getElementById('save-btn').textContent = "変更を保存";
@@ -373,7 +270,6 @@
         document.getElementById('input-size').value = "";
         document.getElementById('input-kanji-aliases').value = "";
         document.getElementById('input-price').value = "";
-        clearImage();
 
         document.getElementById('form-title').textContent = "＋ 新しい価格を追加";
         document.getElementById('save-btn').textContent = "追加する";
@@ -383,14 +279,14 @@
     async function deleteItem(id) {
         if (!confirm("このデータを削除しますか？")) return;
         showStatus("削除中...");
-        const { error } = await supabase.from(TABLE_NAME).delete().eq('id', id);
-        if (error) {
-            showStatus("削除エラー: " + error.message, true);
-            return;
+        try {
+            await postToGas({ action: 'delete', id });
+            if (String(editingId) === String(id)) cancelEdit();
+            showStatus("削除しました");
+            await loadData();
+        } catch (e) {
+            showStatus("削除エラー: " + e.message, true);
         }
-        if (editingId === id) cancelEdit();
-        showStatus("削除しました");
-        await loadData();
     }
 
     function buildGroupedHtml(items) {
@@ -424,16 +320,13 @@
                     ${sortedRows.map(p => `
                         <div class="price-row">
                             <div class="item-info">
-                                ${p.image ? `<img class="item-thumb" src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}">` : ''}
-                                <div>
-                                    <span class="size-label">${escapeHtml(p.size)}</span>
-                                    <div class="item-updated">更新: ${escapeHtml(formatDateTime(p.updatedAt))}</div>
-                                </div>
+                                <span class="size-label">${escapeHtml(p.size)}</span>
+                                <div class="item-updated">更新: ${escapeHtml(formatDateTime(p.updatedAt))}</div>
                             </div>
                             <div class="price-area">
                                 <span class="price-value">${escapeHtml(p.price)}円</span>
-                                <button type="button" class="btn btn-edit" data-action="edit" data-id="${p.id}">編集</button>
-                                <button type="button" class="btn btn-delete" data-action="delete" data-id="${p.id}">削除</button>
+                                <button type="button" class="btn btn-edit" data-action="edit" data-id="${escapeHtml(p.id)}">編集</button>
+                                <button type="button" class="btn btn-delete" data-action="delete" data-id="${escapeHtml(p.id)}">削除</button>
                             </div>
                         </div>
                     `).join('')}
@@ -493,15 +386,13 @@
         document.getElementById('search-input').value = "";
         searchPlant();
     });
-    document.getElementById('input-image').addEventListener('change', handleImageSelect);
-    document.getElementById('remove-img-btn').addEventListener('click', clearImage);
     document.getElementById('save-btn').addEventListener('click', saveItem);
     document.getElementById('cancel-btn').addEventListener('click', cancelEdit);
 
     function handleListClick(e) {
         const btn = e.target.closest('button[data-action]');
         if (!btn) return;
-        const id = Number(btn.dataset.id);
+        const id = btn.dataset.id;
         if (btn.dataset.action === 'edit') startEdit(id);
         if (btn.dataset.action === 'delete') deleteItem(id);
     }
